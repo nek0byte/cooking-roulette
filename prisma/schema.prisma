@@ -1,0 +1,112 @@
+generator client {
+    provider = "prisma-client-js"
+}
+
+datasource db {
+    provider = "postgresql"
+}
+
+model User {
+    id            String         @id @default(uuid()) // matches Supabase auth.users.id
+    email         String         @unique
+    displayName   String?
+    avatarUrl     String?
+    createdAt     DateTime       @default(now())
+    recipes       Recipe[]
+    collections   Collection[]
+    roulettePools RoulettePool[]
+}
+
+model Ingredient {
+    id                String             @id @default(uuid())
+    name              String             @unique
+    aliases           String[]           @default([])
+    recipeIngredients RecipeIngredient[]
+}
+
+model Recipe {
+    id           String   @id @default(uuid())
+    title        String
+    description  String
+    cuisine      String
+    difficulty   String // "easy" | "medium" | "hard"
+    prepTimeMin  Int
+    cookTimeMin  Int
+    servings     Int
+    calories     Int?
+    instructions Json // ordered array of step strings
+    imageUrl     String?
+    tags         String[] @default([])
+    status       String   @default("draft") // "draft" | "published"
+    authorId     String
+    author       User     @relation(fields: [authorId], references: [id])
+    createdAt    DateTime @default(now())
+    updatedAt    DateTime @updatedAt
+
+    ingredients RecipeIngredient[]
+    collections CollectionRecipe[]
+    roulette    RoulettePoolRecipe[]
+
+    @@index([cuisine])
+    @@index([difficulty])
+}
+
+model RecipeIngredient {
+    id           String     @id @default(uuid())
+    recipeId     String
+    recipe       Recipe     @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+    ingredientId String
+    ingredient   Ingredient @relation(fields: [ingredientId], references: [id])
+    quantity     String? // "2 cups", "1 clove" — free text, kept simple for MVP
+    optional     Boolean    @default(false)
+
+    @@unique([recipeId, ingredientId])
+    @@index([ingredientId])
+}
+
+model Collection {
+    id        String             @id @default(uuid())
+    name      String
+    userId    String
+    user      User               @relation(fields: [userId], references: [id])
+    createdAt DateTime           @default(now())
+    recipes   CollectionRecipe[]
+}
+
+model CollectionRecipe {
+    collectionId String
+    collection   Collection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+    recipeId     String
+    recipe       Recipe     @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+    addedAt      DateTime   @default(now())
+
+    @@id([collectionId, recipeId])
+}
+
+model RoulettePool {
+    id        String               @id @default(uuid())
+    name      String
+    userId    String
+    user      User                 @relation(fields: [userId], references: [id])
+    createdAt DateTime             @default(now())
+    recipes   RoulettePoolRecipe[]
+    spins     RouletteSpin[]
+}
+
+model RoulettePoolRecipe {
+    poolId   String
+    pool     RoulettePool @relation(fields: [poolId], references: [id], onDelete: Cascade)
+    recipeId String
+    recipe   Recipe       @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+    weight   Int          @default(1)
+
+    @@id([poolId, recipeId])
+}
+
+model RouletteSpin {
+    id       String       @id @default(uuid())
+    poolId   String
+    pool     RoulettePool @relation(fields: [poolId], references: [id], onDelete: Cascade)
+    recipeId String
+    spunAt   DateTime     @default(now())
+}

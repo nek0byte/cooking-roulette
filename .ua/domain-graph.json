@@ -1,0 +1,304 @@
+{
+  "version": "1.0.0",
+  "project": {
+    "name": "cooking-roulette",
+    "languages": ["TypeScript", "SQL"],
+    "frameworks": ["Next.js", "React", "Supabase Auth", "Prisma", "Tailwind CSS"],
+    "description": "Cooking Roulette lets users decide what to cook by spinning a roulette wheel over recipes. Currently only authentication (Supabase) and user-profile scaffolding are implemented; the recipe catalog, collections, and roulette domains are modeled in Prisma but have no business flows yet.",
+    "analyzedAt": "2026-08-13T04:09:55Z",
+    "gitCommitHash": "d46d84955447755d418567234a4ceb208b60c052"
+  },
+  "nodes": [
+    {
+      "id": "domain:user-authentication",
+      "type": "domain",
+      "name": "User Authentication",
+      "summary": "Handles email/password sign-in and sign-up against Supabase Auth, OAuth code exchange, and session lifecycle (per-request refresh middleware and a client-side current-user query). All access to the app flows through this domain.",
+      "tags": ["auth", "supabase", "session", "implemented"],
+      "complexity": "moderate",
+      "domainMeta": {
+        "entities": ["User (Supabase auth.users)", "Session cookies"],
+        "businessRules": ["Credentials verified by Supabase Auth (email + password)", "Session cookie refreshed on every request via middleware", "Post-auth redirects target an app page"],
+        "crossDomainInteractions": ["Auth callback upserts the Prisma User profile (user-profile domain)", "Redirects into the recipe browsing area"]
+      }
+    },
+    {
+      "id": "domain:user-profile",
+      "type": "domain",
+      "name": "User Profile Management",
+      "summary": "Maintains the application-level User row in Prisma/Postgres keyed to the Supabase identity. Currently a single idempotent upsert ensures a profile exists on first sign-in.",
+      "tags": ["prisma", "postgres", "user", "implemented"],
+      "complexity": "simple",
+      "domainMeta": {
+        "entities": ["User (Prisma)"],
+        "businessRules": ["User.id matches Supabase auth.users.id", "Profile created on first authenticated callback (idempotent upsert)"],
+        "crossDomainInteractions": ["Created by the auth callback flow (user-authentication domain)"]
+      }
+    },
+    {
+      "id": "domain:recipe-catalog",
+      "type": "domain",
+      "name": "Recipe Catalog",
+      "summary": "Scaffolded domain for storing recipes, their ingredients, and metadata (cuisine, difficulty, prep/cook time, instructions, tags). Schema and Prisma models exist; no business flows are implemented yet.",
+      "tags": ["prisma", "recipe", "scaffolded"],
+      "complexity": "simple",
+      "domainMeta": {
+        "entities": ["Recipe", "RecipeIngredient", "Ingredient"],
+        "businessRules": ["Recipes have a status of draft or published", "Difficulty is easy, medium, or hard", "Ingredient names are unique", "Recipe instructions stored as an ordered JSON array"],
+        "crossDomainInteractions": ["Recipes are referenced by collections and roulette pools", "Authored by a User"]
+      }
+    },
+    {
+      "id": "domain:collections",
+      "type": "domain",
+      "name": "Recipe Collections",
+      "summary": "Scaffolded domain for user-curated collections of recipes. Schema and Prisma models exist; no business flows are implemented yet.",
+      "tags": ["prisma", "collection", "scaffolded"],
+      "complexity": "simple",
+      "domainMeta": {
+        "entities": ["Collection", "CollectionRecipe"],
+        "businessRules": ["A collection belongs to one user", "A recipe can appear in many collections", "Composite key on (collectionId, recipeId)"],
+        "crossDomainInteractions": ["References recipes from the recipe-catalog domain", "Owned by a User"]
+      }
+    },
+    {
+      "id": "domain:roulette",
+      "type": "domain",
+      "name": "Cooking Roulette",
+      "summary": "Scaffolded domain for the core product: weighted pools of recipes and recorded spins. Schema and Prisma models exist; no business flows are implemented yet.",
+      "tags": ["prisma", "roulette", "scaffolded"],
+      "complexity": "simple",
+      "domainMeta": {
+        "entities": ["RoulettePool", "RoulettePoolRecipe", "RouletteSpin"],
+        "businessRules": ["Pool recipes carry an integer weight (default 1) for weighted selection", "Each spin records the chosen recipe and timestamp"],
+        "crossDomainInteractions": ["Draws recipes from the recipe-catalog domain", "Owned by a User"]
+      }
+    },
+    {
+      "id": "flow:sign-in",
+      "type": "flow",
+      "name": "Sign In",
+      "summary": "Authenticates a returning user with email and password via Supabase and navigates into the app.",
+      "tags": ["auth", "login"],
+      "complexity": "simple",
+      "domainMeta": {
+        "entryPoint": "form submit on /login",
+        "entryType": "manual"
+      }
+    },
+    {
+      "id": "flow:sign-up",
+      "type": "flow",
+      "name": "Sign Up",
+      "summary": "Registers a new user with email and password via Supabase and navigates into the app.",
+      "tags": ["auth", "signup"],
+      "complexity": "simple",
+      "domainMeta": {
+        "entryPoint": "form submit on /signup",
+        "entryType": "manual"
+      }
+    },
+    {
+      "id": "flow:oauth-callback",
+      "type": "flow",
+      "name": "OAuth Callback Session Exchange",
+      "summary": "Exchanges the authorization code for a session, ensures the application profile exists, and redirects the user onward.",
+      "tags": ["auth", "oauth", "callback"],
+      "complexity": "moderate",
+      "domainMeta": {
+        "entryPoint": "GET /auth/callback",
+        "entryType": "http"
+      }
+    },
+    {
+      "id": "flow:session-refresh",
+      "type": "flow",
+      "name": "Session Refresh",
+      "summary": "Runs on every request to refresh the Supabase session cookie so authenticated pages always see a valid session.",
+      "tags": ["auth", "middleware", "session"],
+      "complexity": "simple",
+      "domainMeta": {
+        "entryPoint": "middleware (all requests)",
+        "entryType": "http"
+      }
+    },
+    {
+      "id": "flow:get-current-user",
+      "type": "flow",
+      "name": "Get Current User",
+      "summary": "Client-side React Query hook that fetches the currently authenticated user for the UI.",
+      "tags": ["auth", "react-query"],
+      "complexity": "simple",
+      "domainMeta": {
+        "entryPoint": "useUser() hook call",
+        "entryType": "manual"
+      }
+    },
+    {
+      "id": "flow:ensure-profile",
+      "type": "flow",
+      "name": "Ensure User Profile",
+      "summary": "Idempotently creates the application User row keyed to the Supabase identity when it does not yet exist.",
+      "tags": ["prisma", "user", "profile"],
+      "complexity": "simple",
+      "domainMeta": {
+        "entryPoint": "called from oauth-callback flow",
+        "entryType": "manual"
+      }
+    },
+    {
+      "id": "step:sign-in:submit-credentials",
+      "type": "step",
+      "name": "Submit Credentials",
+      "summary": "Sends email and password to Supabase Auth (signInWithPassword) and surfaces any error.",
+      "tags": ["auth", "login"],
+      "complexity": "simple",
+      "filePath": "src/app/login/page.tsx",
+      "lineRange": [18, 33]
+    },
+    {
+      "id": "step:sign-in:redirect-to-app",
+      "type": "step",
+      "name": "Redirect to App",
+      "summary": "Navigates to the app home after successful authentication.",
+      "tags": ["auth", "login", "redirect"],
+      "complexity": "simple",
+      "filePath": "src/app/login/page.tsx",
+      "lineRange": [31, 32]
+    },
+    {
+      "id": "step:sign-up:submit-credentials",
+      "type": "step",
+      "name": "Submit Credentials",
+      "summary": "Registers email and password with Supabase Auth (signUp) and surfaces any error.",
+      "tags": ["auth", "signup"],
+      "complexity": "simple",
+      "filePath": "src/app/signup/page.tsx",
+      "lineRange": [18, 33]
+    },
+    {
+      "id": "step:sign-up:redirect-to-app",
+      "type": "step",
+      "name": "Redirect to App",
+      "summary": "Navigates to the app home after successful sign-up.",
+      "tags": ["auth", "signup", "redirect"],
+      "complexity": "simple",
+      "filePath": "src/app/signup/page.tsx",
+      "lineRange": [31, 32]
+    },
+    {
+      "id": "step:oauth-callback:exchange-code-for-session",
+      "type": "step",
+      "name": "Exchange Code for Session",
+      "summary": "Swaps the one-time authorization code for a Supabase session.",
+      "tags": ["auth", "oauth"],
+      "complexity": "simple",
+      "filePath": "src/auth/callback/route.ts",
+      "lineRange": [11, 13]
+    },
+    {
+      "id": "step:oauth-callback:ensure-user-profile",
+      "type": "step",
+      "name": "Ensure User Profile",
+      "summary": "Calls ensureUserProfile to create the Prisma User row if it does not exist yet.",
+      "tags": ["auth", "profile", "prisma"],
+      "complexity": "simple",
+      "filePath": "src/auth/callback/route.ts",
+      "lineRange": [15, 15]
+    },
+    {
+      "id": "step:oauth-callback:redirect-to-destination",
+      "type": "step",
+      "name": "Redirect to Destination",
+      "summary": "Redirects to the requested destination (default /recipes) on success.",
+      "tags": ["auth", "oauth", "redirect"],
+      "complexity": "simple",
+      "filePath": "src/auth/callback/route.ts",
+      "lineRange": [16, 16]
+    },
+    {
+      "id": "step:session-refresh:create-server-client",
+      "type": "step",
+      "name": "Create Server Client",
+      "summary": "Builds a Supabase SSR server client bound to the request/response cookies.",
+      "tags": ["auth", "middleware"],
+      "complexity": "simple",
+      "filePath": "src/middleware.ts",
+      "lineRange": [7, 26]
+    },
+    {
+      "id": "step:session-refresh:get-current-user",
+      "type": "step",
+      "name": "Refresh Session",
+      "summary": "Calls getUser to refresh the session cookie from the access token.",
+      "tags": ["auth", "middleware", "session"],
+      "complexity": "simple",
+      "filePath": "src/middleware.ts",
+      "lineRange": [28, 28]
+    },
+    {
+      "id": "step:session-refresh:forward-request",
+      "type": "step",
+      "name": "Forward Request",
+      "summary": "Returns the response carrying any refreshed cookies to the next handler.",
+      "tags": ["auth", "middleware"],
+      "complexity": "simple",
+      "filePath": "src/middleware.ts",
+      "lineRange": [30, 30]
+    },
+    {
+      "id": "step:get-current-user:create-browser-client",
+      "type": "step",
+      "name": "Create Browser Client",
+      "summary": "Creates the Supabase browser client for client-side auth calls.",
+      "tags": ["auth", "client"],
+      "complexity": "simple",
+      "filePath": "src/lib/hooks/use-user.ts",
+      "lineRange": [7, 8]
+    },
+    {
+      "id": "step:get-current-user:fetch-user",
+      "type": "step",
+      "name": "Fetch User",
+      "summary": "Queries the current user via React Query with a five-minute stale time.",
+      "tags": ["auth", "react-query"],
+      "complexity": "simple",
+      "filePath": "src/lib/hooks/use-user.ts",
+      "lineRange": [11, 14]
+    },
+    {
+      "id": "step:ensure-profile:upsert-user",
+      "type": "step",
+      "name": "Upsert User",
+      "summary": "Upserts the User row by id to guarantee a profile exists in the application database.",
+      "tags": ["prisma", "user", "profile"],
+      "complexity": "simple",
+      "filePath": "src/lib/auth/ensure-profile.ts",
+      "lineRange": [4, 8]
+    }
+  ],
+  "edges": [
+    { "source": "domain:user-authentication", "target": "flow:sign-in", "type": "contains_flow", "direction": "forward", "weight": 1.0 },
+    { "source": "domain:user-authentication", "target": "flow:sign-up", "type": "contains_flow", "direction": "forward", "weight": 1.0 },
+    { "source": "domain:user-authentication", "target": "flow:oauth-callback", "type": "contains_flow", "direction": "forward", "weight": 1.0 },
+    { "source": "domain:user-authentication", "target": "flow:session-refresh", "type": "contains_flow", "direction": "forward", "weight": 1.0 },
+    { "source": "domain:user-authentication", "target": "flow:get-current-user", "type": "contains_flow", "direction": "forward", "weight": 1.0 },
+    { "source": "domain:user-profile", "target": "flow:ensure-profile", "type": "contains_flow", "direction": "forward", "weight": 1.0 },
+    { "source": "flow:sign-in", "target": "step:sign-in:submit-credentials", "type": "flow_step", "direction": "forward", "weight": 0.5 },
+    { "source": "flow:sign-in", "target": "step:sign-in:redirect-to-app", "type": "flow_step", "direction": "forward", "weight": 1.0 },
+    { "source": "flow:sign-up", "target": "step:sign-up:submit-credentials", "type": "flow_step", "direction": "forward", "weight": 0.5 },
+    { "source": "flow:sign-up", "target": "step:sign-up:redirect-to-app", "type": "flow_step", "direction": "forward", "weight": 1.0 },
+    { "source": "flow:oauth-callback", "target": "step:oauth-callback:exchange-code-for-session", "type": "flow_step", "direction": "forward", "weight": 0.3 },
+    { "source": "flow:oauth-callback", "target": "step:oauth-callback:ensure-user-profile", "type": "flow_step", "direction": "forward", "weight": 0.7 },
+    { "source": "flow:oauth-callback", "target": "step:oauth-callback:redirect-to-destination", "type": "flow_step", "direction": "forward", "weight": 1.0 },
+    { "source": "flow:session-refresh", "target": "step:session-refresh:create-server-client", "type": "flow_step", "direction": "forward", "weight": 0.3 },
+    { "source": "flow:session-refresh", "target": "step:session-refresh:get-current-user", "type": "flow_step", "direction": "forward", "weight": 0.7 },
+    { "source": "flow:session-refresh", "target": "step:session-refresh:forward-request", "type": "flow_step", "direction": "forward", "weight": 1.0 },
+    { "source": "flow:get-current-user", "target": "step:get-current-user:create-browser-client", "type": "flow_step", "direction": "forward", "weight": 0.5 },
+    { "source": "flow:get-current-user", "target": "step:get-current-user:fetch-user", "type": "flow_step", "direction": "forward", "weight": 1.0 },
+    { "source": "flow:ensure-profile", "target": "step:ensure-profile:upsert-user", "type": "flow_step", "direction": "forward", "weight": 1.0 },
+    { "source": "domain:user-authentication", "target": "domain:user-profile", "type": "cross_domain", "direction": "forward", "description": "The OAuth callback upserts the Prisma User profile so the Supabase identity exists in the application database.", "weight": 0.6 }
+  ],
+  "layers": [],
+  "tour": []
+}

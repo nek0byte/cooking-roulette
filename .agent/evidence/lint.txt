@@ -1,0 +1,6 @@
+
+> cooking-roulette@0.1.0 lint
+> eslint
+
+Exit Code: 0
+Output: (clean - no errors or warnings)

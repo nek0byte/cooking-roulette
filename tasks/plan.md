@@ -77,10 +77,103 @@ Pure `selectRecipeByWeight(poolRecipes)` helper + Vitest unit test; `spinPool` S
 - **AC:** spin respects `weight`; a `RouletteSpin` row is recorded; unit test passes.
 - **Depends:** 8.
 
-### Checkpoint: Complete
-- End-to-end: create pool → add recipes → spin → see result → open recipe
-- `npm run test:run`, `npx tsc --noEmit`, `npm run lint` all green
-- Ready for review
+### Checkpoint: Complete (Phase 1–3 Core MVP)
+- End-to-end: create pool → add recipes → spin → see result → open recipe (Shipped)
+- `npm run test:run`, `npx tsc --noEmit`, `npm run lint` all green (Verified)
+
+---
+
+### Phase 4: Production Hardening, UI/UX Polish & Infrastructure
+
+**Task 10 — GitHub Actions CI/CD Pipeline** *(S, 1 file)*
+Deploy `.github/workflows/ci.yml` running lint, typecheck, Vitest junit reporter, Next.js build cache, and failure artifact uploads.
+- **AC:** Push and PR triggers run automatically on GitHub with dummy prerender env vars.
+- **Assigned Role:** DevOps Engineer Agent.
+
+**Task 11 — Build & Prerender Resilience** *(S, 2 files)*
+Update `package.json` `"build": "next build --webpack"` to bypass Windows SWC Turbopack mismatch; add fallback string placeholders in `src/lib/supabase/client.ts` to prevent static generation crash when Supabase env vars are absent.
+- **AC:** `npm run build` exits 0 on all platforms without requiring remote credentials.
+- **Assigned Role:** Infrastructure Engineer Agent.
+
+**Task 12 — DB Schema & Foreign Key Migration** *(S, 2 files)*
+Add explicit `@relation` on `RouletteSpin.recipeId` to `Recipe` with `onDelete: Cascade` and composite indexes (`[recipeId]`, `[poolId, spunAt(sort: Desc)]`). Single-query join in `spinPool`.
+- **AC:** `npx prisma generate` typed with relation; `spinPool` returns recipe in single DB operation.
+- **Assigned Role:** Database Architect Agent.
+
+**Task 13 — Request Memoization & Auth Performance** *(S, 1 file)*
+Wrap `getAuthUser()` in `src/lib/auth/session.ts` with React `cache()` stdlib to eliminate duplicate HTTP lookups to Supabase Auth within a single RSC render lifecycle.
+- **AC:** Repeated calls to `getAuthUser()` in one request make exactly 1 network call.
+- **Assigned Role:** Backend Performance Agent.
+
+**Task 14 — Radial SVG Roulette Wheel & Audio Feedback** *(M, 3 files)*
+Implement pure slice geometry (`src/lib/roulette/wheel-math.ts`) with proportional sector arcs. Upgrade `spin-wheel.tsx` to dynamic SVG wheel with Framer Motion cubic-bezier deceleration easing, Web Audio synthesis tick sounds, and `prefers-reduced-motion` safety.
+- **AC:** Wheel segments reflect item weights; spins decelerate naturally; audio ticks trigger on boundary crossing; reduced-motion skips rotation.
+- **Assigned Role:** UI/UX & Motion Engineer Agent.
+
+**Task 15 — In-Place Pool Management & Weight Controls** *(M, 2 files)*
+Add `updateRecipeWeight` and `deletePool` Server Actions in `src/actions/roulette.ts`. Add inline `+` / `-` 1x–5x stepper and odds percentage badge directly in `PoolManager`.
+- **AC:** User can adjust weights in place without re-adding recipes; pool deletion supported.
+- **Assigned Role:** Fullstack Engineer Agent.
+
+**Task 16 — Recipe Catalog Search & Filter Bar** *(M, 2 files)*
+Implement `RecipeFilters` component syncing debounced search query (`q`), cuisine, and difficulty to URL search params. Update `src/app/recipes/page.tsx` to filter Prisma query dynamically.
+- **AC:** Filter pills and search input update catalog grid without full page reload; URL query string reflects active filters.
+- **Assigned Role:** Frontend Engineer Agent.
+
+**Task 17 — Global App Header & Design Tokens** *(S, 2 files)*
+Create persistent navigation header (`src/components/nav-header.tsx`) with catalog/roulette links and theme mode toggle. Add warm culinary design tokens (saffron, paprika, terracotta) to `src/app/globals.css`.
+- **AC:** Sticky header visible across all routes; theme toggle switches dark/light cleanly.
+- **Assigned Role:** Design System Agent.
+
+**Task 18 — Linear Workspace & Issue Taxonomy** *(S, 1 guide/setup)*
+Configure Linear team (`CR`), 2-week cycle sprints, issue state taxonomy (Triage -> Backlog -> Todo -> In Progress -> In Review -> Done), and GitHub PR automation. Provide MCP integration instructions.
+- **AC:** Project board structured; issue keys match git branch naming convention.
+- **Assigned Role:** Product Operations Agent.
+
+### Checkpoint: Phase 4
+- Local & CI builds exit 0.
+- Interactive radial wheel spins with sound and responsive physics.
+- Recipe catalog filterable by text, cuisine, and difficulty.
+- Linear workspace configured and linked to repository.
+
+---
+
+### Phase 5: Production Deployment & Platform Backlog (Linear Project: P-CR-4)
+
+**Task 19 — Production Remote Database Connection & Recipe Seeding (`CR-52`)** *(S, 2 files)*
+Provide valid Supabase connection strings in `.env.local`, execute `npx prisma migrate dev --name add_roulette_spin_recipe_relation`, and run `prisma/seed.ts`.
+- **AC:** Live database populated with demo author and 6 published recipes; `/recipes` renders rows from remote DB.
+- **Assigned Role:** Database Administrator Agent.
+
+**Task 20 — Playwright Automated End-to-End Test Suite (`CR-53`)** *(M, 4 files)*
+Implement browser-level journey tests in `e2e/catalog.spec.ts`, `e2e/auth.spec.ts`, and `e2e/roulette.spec.ts`.
+- **AC:** `npm run test:e2e` executes in Chromium and Mobile viewports without flakes; added to CI workflow.
+- **Assigned Role:** QA Automation Engineer Agent.
+
+**Task 21 — Authoring & Admin Recipe CRUD Interface (`CR-54`)** *(L, 5 files)*
+Build `/recipes/new` and `/recipes/[id]/edit` forms with dynamic ingredient rows, instruction reordering, and Supabase Storage image uploads.
+- **AC:** Authors can create and publish recipes; non-authors cannot edit; images upload to bucket.
+- **Assigned Role:** Fullstack Engineer Agent.
+
+**Task 22 — User Bookmarking & Custom Recipe Collections (`CR-55`)** *(M, 4 files)*
+Activate `Collection` and `CollectionRecipe` models. Add bookmarking heart icon and one-click "Convert Collection to Roulette Pool" Server Action.
+- **AC:** Users create custom collections and clone them directly into spin wheels.
+- **Assigned Role:** Frontend Feature Agent.
+
+**Task 23 — Dynamic Ingredient Scaler & Nutritional Serving Multiplier (`CR-56`)** *(S, 3 files)*
+Implement servings adjustment stepper on `/recipes/[id]` that parses fractions/units and scales ingredient quantities and calories dynamically.
+- **AC:** Servings adjust between 1 and 20; zero page reload; fractions handled accurately.
+- **Assigned Role:** Frontend UI Agent.
+
+**Task 24 — Pool Deep-Linking, Social Sharing & Export (`CR-57`)** *(M, 3 files)*
+Add `shareCode` to `RoulettePool`, create `/roulette/share/[code]` preview route, QR code modal, and JSON import/export.
+- **AC:** Public wheels shareable via URL/QR; visitors can clone to their account.
+- **Assigned Role:** Growth & Platform Agent.
+
+**Task 25 — Distributed Redis Rate Limiting & Edge Session Caching (`CR-58`)** *(M, 3 files)*
+Add Upstash Redis sliding-window rate limit (10 spins/min) on `spinPool` Server Action and edge token verification caching.
+- **AC:** Spin hammering throttled with 429 status; fails open gracefully if Redis unavailable.
+- **Assigned Role:** Backend Security Agent.
 
 ## Risks and Mitigations
 

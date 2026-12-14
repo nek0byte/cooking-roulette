@@ -1,0 +1,18 @@
+{
+  "state": "COMPLETED",
+  "plan_version": "1.0.0",
+  "attempt_count": 1,
+  "permission_mode": "REVIEW_ONLY",
+  "approval_reference": "user_approval_granted",
+  "last_git_commit": "HEAD",
+  "artifacts": {
+    "requirements": ".agent/requirements.md",
+    "architecture": ".agent/architecture.md",
+    "decisions": ".agent/decisions.md",
+    "plan": ".agent/plan.md",
+    "test_report": ".agent/test-report.md",
+    "security": ".agent/security.md",
+    "review": ".agent/review.md",
+    "final_report": ".agent/final-report.md"
+  }
+}

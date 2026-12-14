@@ -46,6 +46,7 @@ model Recipe {
     ingredients RecipeIngredient[]
     collections CollectionRecipe[]
     roulette    RoulettePoolRecipe[]
+    spins       RouletteSpin[]
 
     @@index([cuisine])
     @@index([difficulty])
@@ -86,6 +87,8 @@ model CollectionRecipe {
 model RoulettePool {
     id        String               @id @default(uuid())
     name      String
+    isPublic  Boolean              @default(false)
+    shareCode String?              @unique
     userId    String
     user      User                 @relation(fields: [userId], references: [id])
     createdAt DateTime             @default(now())
@@ -108,5 +111,9 @@ model RouletteSpin {
     poolId   String
     pool     RoulettePool @relation(fields: [poolId], references: [id], onDelete: Cascade)
     recipeId String
+    recipe   Recipe       @relation(fields: [recipeId], references: [id], onDelete: Cascade)
     spunAt   DateTime     @default(now())
+
+    @@index([recipeId])
+    @@index([poolId, spunAt(sort: Desc)])
 }

@@ -1,14 +1,18 @@
 "use client"
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@/lib/supabase/client";
+import { syncUserProfile } from "@/actions/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 export default function LoginPage() {
     const router = useRouter();
+    const queryClient = useQueryClient();
     const supabase = createClient();
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
@@ -28,6 +32,8 @@ export default function LoginPage() {
             return;
         }
 
+        await syncUserProfile();
+        await queryClient.invalidateQueries({ queryKey: ["auth-user"] });
         router.push("/recipes");
         router.refresh();
     }
@@ -49,6 +55,12 @@ export default function LoginPage() {
                     {loading ? "Logging in..." : "Log in"}
                 </Button>
             </form>
+            <p className="mt-4 text-center text-sm text-muted-foreground">
+                Don&apos;t have an account?{" "}
+                <Link href="/signup" className="underline hover:text-foreground">
+                    Sign up
+                </Link>
+            </p>
         </div>
     );
 }

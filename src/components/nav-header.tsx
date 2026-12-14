@@ -1,14 +1,29 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
 import { Bookmark, ChefHat, Dices, Moon, Sun } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { useUser } from "@/lib/hooks/use-user";
+import { createClient } from "@/lib/supabase/client";
 
 export function NavHeader() {
   const pathname = usePathname();
-  const { theme, setTheme } = useTheme();
+  const router = useRouter();
+  const { resolvedTheme, setTheme } = useTheme();
+  const { data: user } = useUser();
+  const supabase = createClient();
+  const queryClient = useQueryClient();
+
+  async function handleSignOut() {
+    await supabase.auth.signOut();
+    await queryClient.invalidateQueries({ queryKey: ["auth-user"] });
+    router.refresh();
+    toast.success("Signed out");
+  }
 
   return (
     <header className="sticky top-0 z-40 w-full border-b bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/60">
@@ -65,7 +80,7 @@ export function NavHeader() {
             variant="ghost"
             size="icon-sm"
             aria-label="Toggle theme"
-            onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+            onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
             className="text-muted-foreground hover:text-foreground"
           >
             <Sun className="h-4 w-4 rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
@@ -73,14 +88,30 @@ export function NavHeader() {
             <span className="sr-only">Toggle theme</span>
           </Button>
 
-          <Button
-            render={<Link href="/login" />}
-            variant="outline"
-            size="sm"
-            className="text-xs h-8"
-          >
-            Sign In
-          </Button>
+          {user ? (
+            <>
+              <span className="hidden sm:inline-block text-sm text-muted-foreground max-w-[12rem] truncate">
+                {user.email}
+              </span>
+              <Button
+                variant="outline"
+                size="sm"
+                className="text-xs h-8"
+                onClick={handleSignOut}
+              >
+                Sign Out
+              </Button>
+            </>
+          ) : (
+            <Button
+              render={<Link href="/login" />}
+              variant="outline"
+              size="sm"
+              className="text-xs h-8"
+            >
+              Sign In
+            </Button>
+          )}
         </div>
       </div>
     </header>

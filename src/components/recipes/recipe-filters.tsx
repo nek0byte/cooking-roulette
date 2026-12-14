@@ -1,6 +1,6 @@
 "use client";
 
-import { useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { Search, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -29,7 +29,40 @@ export function RecipeFilters() {
   const currentCuisine = searchParams.get("cuisine") || "";
   const currentDifficulty = searchParams.get("difficulty") || "";
 
-  const hasActiveFilters = Boolean(currentQ || currentCuisine || currentDifficulty);
+  const [query, setQuery] = useState(currentQ);
+  const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const latestParams = useRef(searchParams);
+
+  useEffect(() => {
+    latestParams.current = searchParams;
+  }, [searchParams]);
+
+  useEffect(
+    () => () => {
+      if (searchTimer.current) clearTimeout(searchTimer.current);
+    },
+    [],
+  );
+
+  const hasActiveFilters = Boolean(query || currentCuisine || currentDifficulty);
+
+  function cancelSearchTimer() {
+    if (searchTimer.current) clearTimeout(searchTimer.current);
+    searchTimer.current = null;
+  }
+
+  function commitQuery(value: string) {
+    const params = new URLSearchParams(latestParams.current.toString());
+    if (value) {
+      params.set("q", value);
+    } else {
+      params.delete("q");
+    }
+
+    startTransition(() => {
+      router.push(`${pathname}?${params.toString()}`);
+    });
+  }
 
   function updateFilter(key: string, value: string | null) {
     const params = new URLSearchParams(searchParams.toString());
@@ -45,6 +78,8 @@ export function RecipeFilters() {
   }
 
   function clearAll() {
+    cancelSearchTimer();
+    setQuery("");
     startTransition(() => {
       router.push(pathname);
     });
@@ -58,17 +93,26 @@ export function RecipeFilters() {
         <Input
           type="text"
           placeholder="Search recipes by title or description..."
-          defaultValue={currentQ}
+          value={query}
           onChange={(e) => {
-            const val = e.target.value.trim();
-            updateFilter("q", val || null);
+            const val = e.target.value;
+            setQuery(val);
+            cancelSearchTimer();
+            searchTimer.current = setTimeout(() => {
+              commitQuery(val.trim());
+            }, 300);
           }}
           className="pl-9 pr-9 h-10 text-sm"
         />
-        {currentQ && (
+        {query && (
           <button
             type="button"
-            onClick={() => updateFilter("q", null)}
+            aria-label="Clear search"
+            onClick={() => {
+              cancelSearchTimer();
+              setQuery("");
+              commitQuery("");
+            }}
             className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
           >
             <X className="w-4 h-4" />
